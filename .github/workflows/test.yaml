@@ -2,7 +2,8 @@ name: End-to-end test
 
 # Installs the last release of the chart into Minikube, the way the README says, and proves that it delivers: the job
 # creates its own source in Better Stack's E2E testing team, runs a Hello World pod, reads the pod's log and the pod
-# metrics back through the team's SQL API connection, checks their shape and deletes the source again.
+# metrics back through the team's SQL API connection, checks their shape, runs every chart of the Kubernetes dashboard
+# template on the source to prove that the charts still get data, and deletes the source again.
 # Secrets: TEST_TEAM_TELEMETRY_API, TEST_TEAM_CONNECTION_USERNAME, TEST_TEAM_CONNECTION_PASSWORD, LINEAR_*.
 
 on:
@@ -90,6 +91,19 @@ jobs:
                "contains": {"tags": {"metrics_kind": "PodMetricsList"}}},
               {"name": "the CPU metric of a pod", "in": "metrics", "where": "name = 'cpu_ratio'",
                "contains": {"tags": {"metrics_kind": "PodMetricsList"}}}
+            ]
+
+      - name: Unit tests of the dashboard check
+        run: ruby .github/actions/verify-dashboards/run_test.rb
+
+      - name: The Kubernetes dashboard has data
+        uses: ./.github/actions/verify-dashboards
+        with:
+          api-token: ${{ secrets.TEST_TEAM_TELEMETRY_API }}
+          source-id: ${{ steps.source.outputs.id }}
+          dashboards: |
+            [
+              {"id": 612056, "name": "Kubernetes"}
             ]
 
       - name: Delete this job's source and stale ones of earlier runs
